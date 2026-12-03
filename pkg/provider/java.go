@@ -48,24 +48,38 @@ func (p *JavaProvider) GetConfig(mode ExecutionMode, opts BaseOptions, extra ...
 
 	case ModeLocal:
 		kantraDir := opts.KantraDir
-		psc["lspServerName"] = util.JavaProvider
-		psc["bundles"] = filepath.Join(kantraDir, LocalJavaBundlePath)
-		psc[provider.LspServerPathConfigKey] = filepath.Join(kantraDir, LocalJDTLSPath)
-		psc["depOpenSourceLabelsFile"] = filepath.Join(kantraDir, "maven.default.index")
-		psc["mavenIndexPath"] = kantraDir
-		psc["cleanExplodedBin"] = true
-		psc["fernFlowerPath"] = filepath.Join(kantraDir, "fernflower.jar")
-		psc["gradleSourcesTaskFile"] = filepath.Join(kantraDir, "task.gradle")
-		psc["disableMavenSearch"] = javaOpts.DisableMavenSearch
+		if javaOpts.JavaProvider == "native" {
+			psc["depOpenSourceLabelsFile"] = filepath.Join(kantraDir, "maven.default.index")
+			psc["mavenIndexPath"] = kantraDir
+			psc["disableMavenSearch"] = javaOpts.DisableMavenSearch
+		} else {
+			psc["lspServerName"] = util.JavaProvider
+			psc["bundles"] = filepath.Join(kantraDir, LocalJavaBundlePath)
+			psc[provider.LspServerPathConfigKey] = filepath.Join(kantraDir, LocalJDTLSPath)
+			psc["depOpenSourceLabelsFile"] = filepath.Join(kantraDir, "maven.default.index")
+			psc["mavenIndexPath"] = kantraDir
+			psc["cleanExplodedBin"] = true
+			psc["fernFlowerPath"] = filepath.Join(kantraDir, "fernflower.jar")
+			psc["gradleSourcesTaskFile"] = filepath.Join(kantraDir, "task.gradle")
+			psc["disableMavenSearch"] = javaOpts.DisableMavenSearch
+		}
 
 	case ModeNetwork:
-		psc["lspServerName"] = util.JavaProvider
-		psc[provider.LspServerPathConfigKey] = ContainerJDTLSPath
-		psc["bundles"] = ContainerJavaBundlePath
-		psc["mavenIndexPath"] = ContainerMavenIndexPath
-		psc["depOpenSourceLabelsFile"] = ContainerDepOpenSourceLabels
-		if javaOpts.MavenCacheDir != "" {
-			psc["mavenCacheDir"] = javaOpts.MavenCacheDir
+		if javaOpts.JavaProvider == "native" {
+			psc["mavenIndexPath"] = ContainerMavenIndexPath
+			psc["depOpenSourceLabelsFile"] = ContainerDepOpenSourceLabels
+			if javaOpts.MavenCacheDir != "" {
+				psc["mavenCacheDir"] = javaOpts.MavenCacheDir
+			}
+		} else {
+			psc["lspServerName"] = util.JavaProvider
+			psc[provider.LspServerPathConfigKey] = ContainerJDTLSPath
+			psc["bundles"] = ContainerJavaBundlePath
+			psc["mavenIndexPath"] = ContainerMavenIndexPath
+			psc["depOpenSourceLabelsFile"] = ContainerDepOpenSourceLabels
+			if javaOpts.MavenCacheDir != "" {
+				psc["mavenCacheDir"] = javaOpts.MavenCacheDir
+			}
 		}
 	}
 

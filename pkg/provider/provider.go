@@ -20,6 +20,7 @@ type JavaOptions struct {
 	JvmMaxMem          string
 	DisableMavenSearch bool
 	MavenCacheDir      string
+	JavaProvider       string
 }
 
 func (JavaOptions) providerOption() {}

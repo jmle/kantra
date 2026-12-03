@@ -26,6 +26,9 @@ func (a *analyzeCommand) Validate(ctx context.Context, cmd *cobra.Command, found
 		return fmt.Errorf("invalid --container-runtime-flags: %w", err)
 	}
 	a.parsedContainerRuntime = parsedContainerRuntime
+	if err := a.validateJavaProvider(); err != nil {
+		return err
+	}
 
 	if a.listLanguages {
 		stat, err := os.Stat(a.input)
@@ -276,6 +279,17 @@ func (a *analyzeCommand) validateProviders(providers []string, overrideNames map
 		}
 	}
 	return nil
+}
+func (a *analyzeCommand) validateJavaProvider() error {
+	if a.javaProvider == "" {
+		a.javaProvider = "jdtls"
+	}
+	switch a.javaProvider {
+	case "jdtls", "native":
+		return nil
+	default:
+		return fmt.Errorf("invalid --java-provider '%s', must be 'jdtls' or 'native'", a.javaProvider)
+	}
 }
 
 func (a *analyzeCommand) validateRulesPath(rulePath string) error {

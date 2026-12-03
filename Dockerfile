@@ -39,6 +39,7 @@ ARG NAME=kantra
 ARG JAVA_BUNDLE_CONTAINER=/jdtls/java-analyzer-bundle/java-analyzer-bundle.core/target/java-analyzer-bundle.core-1.0.0-SNAPSHOT.jar
 ARG JAVA_BUNDLE_LOCAL=jdtls/java-analyzer-bundle/java-analyzer-bundle.core/target/java-analyzer-bundle.core-1.0.0-SNAPSHOT.jar
 ARG JAVA_PROVIDER_IMG=quay.io/konveyor/java-external-provider
+ARG JAVA_NATIVE_PROVIDER_IMG=quay.io/konveyor/java-native-provider
 ARG GO_PROVIDER_IMG=quay.io/konveyor/go-external-provider
 ARG PYTHON_PROVIDER_IMG=quay.io/konveyor/python-external-provider
 ARG NODEJS_PROVIDER_IMG=quay.io/konveyor/nodejs-external-provider
@@ -49,6 +50,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build --ldflags="-X 'github.com/konveyor-ecosyst
 -X 'github.com/konveyor-ecosystem/kantra/pkg/provider.ContainerJavaBundlePath=$JAVA_BUNDLE_CONTAINER' \
 -X 'github.com/konveyor-ecosystem/kantra/pkg/provider.LocalJavaBundlePath=$JAVA_BUNDLE_LOCAL' \
 -X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.JavaProviderImage=$JAVA_PROVIDER_IMG' \
+-X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.JavaNativeProviderImage=$JAVA_NATIVE_PROVIDER_IMG' \
 -X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.CsharpProviderImage=$CSHARP_PROVIDER_IMG' \
 -X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.GoProviderImage=$GO_PROVIDER_IMG' \
 -X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.PythonProviderImage=$PYTHON_PROVIDER_IMG' \
@@ -60,6 +62,7 @@ RUN CGO_ENABLED=0 GOOS=darwin go build --ldflags="-X 'github.com/konveyor-ecosys
 -X 'github.com/konveyor-ecosystem/kantra/pkg/provider.LocalJavaBundlePath=$JAVA_BUNDLE_LOCAL' \
 -X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.JavaProviderImage=$JAVA_PROVIDER_IMG' \
 -X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.CsharpProviderImage=$CSHARP_PROVIDER_IMG' \
+-X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.JavaNativeProviderImage=$JAVA_NATIVE_PROVIDER_IMG' \
 -X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.GoProviderImage=$GO_PROVIDER_IMG' \
 -X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.PythonProviderImage=$PYTHON_PROVIDER_IMG' \
 -X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.NodeJSProviderImage=$NODEJS_PROVIDER_IMG' -X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.RootCommandName=$NAME'" -a -o darwin-kantra main.go
@@ -71,6 +74,7 @@ RUN CGO_ENABLED=0 GOOS=windows go build --ldflags="-X 'github.com/konveyor-ecosy
 -X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.JavaProviderImage=$JAVA_PROVIDER_IMG' \
 -X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.CsharpProviderImage=$CSHARP_PROVIDER_IMG' \
 -X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.GoProviderImage=$GO_PROVIDER_IMG' \
+-X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.JavaNativeProviderImage=$JAVA_NATIVE_PROVIDER_IMG' \
 -X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.PythonProviderImage=$PYTHON_PROVIDER_IMG' \
 -X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.NodeJSProviderImage=$NODEJS_PROVIDER_IMG' -X 'github.com/konveyor-ecosystem/kantra/cmd/internal/settings.RootCommandName=$NAME'" -a -o windows-kantra main.go
 
@@ -80,6 +84,7 @@ FROM quay.io/konveyor/python-external-provider:${VERSION} as python-provider
 FROM quay.io/konveyor/nodejs-external-provider:${VERSION} as nodejs-provider
 FROM quay.io/konveyor/yq-external-provider:${VERSION} as yq-provider
 FROM quay.io/konveyor/analyzer-lsp:${VERSION} as analyzer
+FROM quay.io/konveyor/java-native-provider:${VERSION} as java-native-provider
 
 
 FROM quay.io/konveyor/java-external-provider:${VERSION}
@@ -127,6 +132,7 @@ COPY --from=rulesets /windup-rulesets/rules/rules-reviewed/openrewrite /opt/open
 COPY --from=static-report /usr/local/static-report /usr/local/static-report
 COPY --from=jaeger-builder /go/bin/all-in-one-linux /usr/local/bin/all-in-one-linux
 COPY --from=go-provider /usr/local/bin/go-external-provider /usr/local/bin/go-external-provider
+COPY --from=java-native-provider /usr/local/bin/java-provider.jar /usr/local/bin/java-native-provider.jar
 COPY --from=python-provider /usr/local/bin/python-external-provider /usr/local/bin/python-external-provider
 COPY --from=nodejs-provider /usr/local/bin/nodejs-external-provider /usr/local/bin/nodejs-external-provider
 COPY --from=yq-provider /usr/local/bin/yq /usr/local/bin/yq

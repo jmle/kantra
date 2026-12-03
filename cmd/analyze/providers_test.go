@@ -110,12 +110,20 @@ func Test_providerImage(t *testing.T) {
 	tests := []struct {
 		name         string
 		providerName string
+		javaProvider string
 		want         string
 	}{
 		{
-			name:         "java provider",
+			name:         "java provider (default)",
 			providerName: "java",
+			javaProvider: "jdtls",
 			want:         "quay.io/konveyor/java-external-provider:latest",
+		},
+		{
+			name:         "java provider (native)",
+			providerName: "java",
+			javaProvider: "native",
+			want:         "quay.io/konveyor/java-native-provider:latest",
 		},
 		{
 			name:         "go provider",
@@ -146,7 +154,7 @@ func Test_providerImage(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := providerImage(tt.providerName)
+			got := providerImage(tt.providerName, tt.javaProvider)
 			assert.Equal(t, tt.want, got)
 		})
 	}

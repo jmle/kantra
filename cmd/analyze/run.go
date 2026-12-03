@@ -154,7 +154,8 @@ func (a *analyzeCommand) runAnalysis(ctx context.Context, cmd *cobra.Command, mo
 		DisableMavenSearch:    a.disableMavenSearch,
 		ExternalOnly:          a.externalOnly,
 		EnableDefaultRulesets: a.enableDefaultRulesets,
-		Providers:             buildProviderInfos(foundProviders),
+		JavaProvider:          a.javaProvider,
+		Providers:             buildProviderInfos(foundProviders, a.javaProvider),
 		ContainerBinary:       settings.Settings.ContainerBinary,
 		ContainerRuntimeArgs:  a.containerRuntimeArgs(),
 		RunnerImage:           settings.Settings.RunnerImage,
@@ -379,10 +380,10 @@ func (a *analyzeCommand) runAnalysis(ctx context.Context, cmd *cobra.Command, mo
 
 // buildProviderInfos converts a list of provider names to ProviderInfo structs
 // using the provider images from settings.
-func buildProviderInfos(foundProviders []string) []kantraprovider.ProviderInfo {
+func buildProviderInfos(foundProviders []string, javaProvider string) []kantraprovider.ProviderInfo {
 	infos := make([]kantraprovider.ProviderInfo, 0, len(foundProviders))
 	for _, name := range foundProviders {
-		image := providerImage(name)
+		image := providerImage(name, javaProvider)
 		if image == "" {
 			continue
 		}
@@ -395,9 +396,12 @@ func buildProviderInfos(foundProviders []string) []kantraprovider.ProviderInfo {
 }
 
 // providerImage returns the container image for a provider name.
-func providerImage(name string) string {
+func providerImage(name string, javaProvider string) string {
 	switch name {
 	case util.JavaProvider:
+		if javaProvider == "native" {
+			return settings.Settings.JavaNativeProviderImage
+		}
 		return settings.Settings.JavaProviderImage
 	case util.GoProvider:
 		return settings.Settings.GoProviderImage

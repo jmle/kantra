@@ -88,6 +88,9 @@ type EnvironmentConfig struct {
 	// JvmMaxMem sets JVM max memory for the Java provider.
 	JvmMaxMem string
 
+	// JavaProvider specifies the implementation: "jdtls" (default) or "native".
+	JavaProvider string
+
 	// HTTPProxy, HTTPSProxy, NoProxy settings.
 	HTTPProxy  string
 	HTTPSProxy string

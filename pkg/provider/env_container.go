@@ -132,6 +132,7 @@ func (e *containerEnvironment) Start(ctx context.Context) error {
 		MavenSettingsFile: mavenSettingsPath,
 		JvmMaxMem:         e.cfg.JvmMaxMem,
 		MavenCacheDir:     mavenCacheDir,
+		JavaProvider:      e.cfg.JavaProvider,
 	})
 
 	e.log.Info("all providers are ready")

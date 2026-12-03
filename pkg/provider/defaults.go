@@ -146,6 +146,9 @@ type DefaultOptions struct {
 	// MavenCacheDir is the container path to use for the Maven local
 	// repository cache. Only set when a cache volume is actually mounted.
 	MavenCacheDir string
+
+	// JavaProvider specifies the implementation: "jdtls" (default) or "native".
+	JavaProvider string
 }
 
 // DefaultProviderConfig returns provider configs for the given execution mode.
@@ -205,6 +208,7 @@ func DefaultProviderConfig(mode ExecutionMode, opts DefaultOptions) []provider.C
 				JvmMaxMem:          opts.JvmMaxMem,
 				DisableMavenSearch: opts.DisableMavenSearch,
 				MavenCacheDir:      opts.MavenCacheDir,
+				JavaProvider:       opts.JavaProvider,
 			},
 		}
 

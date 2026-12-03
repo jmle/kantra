@@ -1,15 +1,17 @@
 package provider
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
-
+	"time"
 	"github.com/go-logr/logr"
 	"github.com/konveyor-ecosystem/kantra/pkg/util"
 	analyzerprovider "github.com/konveyor/analyzer-lsp/provider"
@@ -37,9 +39,10 @@ var eclipseLSDirs = []string{
 // localEnvironment runs providers in-process on the host.
 // Used for containerless (Java-only) analysis.
 type localEnvironment struct {
-	cfg     EnvironmentConfig
-	log     logr.Logger
-	configs []analyzerprovider.Config
+	cfg       EnvironmentConfig
+	log       logr.Logger
+	configs   []analyzerprovider.Config
+	nativeCmd *exec.Cmd
 }
 
 func newLocalEnvironment(cfg EnvironmentConfig) *localEnvironment {
@@ -98,17 +101,33 @@ func (e *localEnvironment) Start(ctx context.Context) error {
 		HTTPProxy:          e.cfg.HTTPProxy,
 		HTTPSProxy:         e.cfg.HTTPSProxy,
 		NoProxy:            e.cfg.NoProxy,
+		JavaProvider:       e.cfg.JavaProvider,
 	})
 
+	if e.cfg.JavaProvider == "native" && !e.cfg.ExternalOnly {
+		port, cmd, err := e.startNativeProvider(ctx)
+		if err != nil {
+			return err
+		}
+		e.nativeCmd = cmd
+		for i := range e.configs {
+			if e.configs[i].Name == util.JavaProvider {
+				e.configs[i].Address = fmt.Sprintf("127.0.0.1:%d", port)
+				e.configs[i].BinaryPath = ""
+			}
+		}
+	}
 	return nil
 }
 
 // validateJavaPrerequisites checks that mvn, java 17+, and JAVA_HOME
 // are available on the host. Called only when Java analysis is needed.
 func (e *localEnvironment) validateJavaPrerequisites() error {
-	// validate mvn
-	if _, err := exec.LookPath("mvn"); err != nil {
-		return fmt.Errorf("%w cannot find requirement maven; ensure maven is installed", err)
+	if e.cfg.JavaProvider != "native" {
+		// validate mvn (only required for JDTLS provider; native embeds Aether directly)
+		if _, err := exec.LookPath("mvn"); err != nil {
+			return fmt.Errorf("%w cannot find requirement maven; ensure maven is installed", err)
+		}
 	}
 
 	// validate java
@@ -151,12 +170,16 @@ func (e *localEnvironment) validateKantraDir() error {
 	}
 
 	if !e.cfg.ExternalOnly {
-		// Java-specific paths only needed when running Java provider
-		requiredPaths = append(requiredPaths,
-			filepath.Join(kantraDir, LocalJavaBundlePath),
-			filepath.Join(kantraDir, jdtlsBinSubdir),
-			filepath.Join(kantraDir, fernflowerJar),
-		)
+		if e.cfg.JavaProvider == "native" {
+			requiredPaths = append(requiredPaths, filepath.Join(kantraDir, "java-native-provider.jar"))
+		} else {
+			// Java-specific paths only needed when running JDTLS Java provider
+			requiredPaths = append(requiredPaths,
+				filepath.Join(kantraDir, LocalJavaBundlePath),
+				filepath.Join(kantraDir, jdtlsBinSubdir),
+				filepath.Join(kantraDir, fernflowerJar),
+			)
+		}
 	}
 
 	for _, p := range requiredPaths {
@@ -183,7 +206,92 @@ func (e *localEnvironment) Stop(ctx context.Context) error {
 		}
 	}
 	cleanLocalJavaBinaryProjectDirs(e.log, e.cfg.Input, e.cfg.IsFileInput)
+	if e.nativeCmd != nil && e.nativeCmd.Process != nil {
+		e.log.V(5).Info("stopping native Java provider process")
+		_ = e.nativeCmd.Process.Kill()
+		_ = e.nativeCmd.Wait()
+		e.nativeCmd = nil
+	}
 	return nil
+}
+
+func (e *localEnvironment) startNativeProvider(ctx context.Context) (int, *exec.Cmd, error) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return 0, nil, fmt.Errorf("failed to allocate port for native java provider: %w", err)
+	}
+	port := l.Addr().(*net.TCPAddr).Port
+	_ = l.Close()
+
+	javaHome := os.Getenv("JAVA_HOME")
+	javaCmd := "java"
+	if javaHome != "" {
+		candidate := filepath.Join(javaHome, "bin", "java")
+		if _, err := os.Stat(candidate); err == nil {
+			javaCmd = candidate
+		}
+	}
+
+	jarPath := filepath.Join(e.cfg.KantraDir, "java-native-provider.jar")
+	args := []string{}
+	if e.cfg.JvmMaxMem != "" {
+		args = append(args, "-Xmx"+e.cfg.JvmMaxMem)
+	}
+
+	if ver, err := getJavaMajorVersion(); err == nil && ver >= 21 {
+		args = append(args, "-XX:+UseZGC", "-XX:+ZGenerational")
+	}
+
+	args = append(args, "-jar", jarPath, fmt.Sprintf("--port=%d", port))
+
+	cmd := exec.CommandContext(ctx, javaCmd, args...)
+	cmd.Dir = e.cfg.KantraDir
+	var stderrBuf bytes.Buffer
+	cmd.Stderr = &stderrBuf
+
+	e.log.V(5).Info("starting native java provider", "command", javaCmd, "args", args)
+	if err := cmd.Start(); err != nil {
+		return 0, nil, fmt.Errorf("failed to start native java provider: %w (stderr: %s)", err, stderrBuf.String())
+	}
+
+	target := fmt.Sprintf("127.0.0.1:%d", port)
+	deadline := time.Now().Add(30 * time.Second)
+	ready := false
+	for time.Now().Before(deadline) {
+		conn, err := net.DialTimeout("tcp", target, 500*time.Millisecond)
+		if err == nil {
+			_ = conn.Close()
+			ready = true
+			break
+		}
+		if cmd.ProcessState != nil && cmd.ProcessState.Exited() {
+			return 0, nil, fmt.Errorf("native java provider exited unexpectedly with code %d: %s",
+				cmd.ProcessState.ExitCode(), stderrBuf.String())
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+
+	if !ready {
+		_ = cmd.Process.Kill()
+		return 0, nil, fmt.Errorf("timed out waiting for native java provider on port %d: %s", port, stderrBuf.String())
+	}
+
+	return port, cmd, nil
+}
+
+func getJavaMajorVersion() (int, error) {
+	cmd := exec.Command("java", "-version")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return 0, err
+	}
+	re := regexp.MustCompile(`version "(.*?)"`)
+	match := re.FindStringSubmatch(string(out))
+	if len(match) < 2 {
+		return 0, fmt.Errorf("cannot parse java version")
+	}
+	parts := strings.Split(match[1], ".")
+	return strconv.Atoi(parts[0])
 }
 
 func cleanLocalJavaBinaryProjectDirs(log logr.Logger, input string, isFileInput bool) {

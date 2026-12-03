@@ -28,6 +28,7 @@ var (
 	ConfigDirName       = "kantra"
 	RulesetsLocation    = "rulesets"
 	JavaProviderImage   = "quay.io/konveyor/java-external-provider"
+	JavaNativeProviderImage = "quay.io/konveyor/java-native-provider"
 	GoProviderImage     = "quay.io/konveyor/go-external-provider"
 	PythonProviderImage = "quay.io/konveyor/python-external-provider"
 	NodeJSProviderImage = "quay.io/konveyor/nodejs-external-provider"
@@ -46,6 +47,7 @@ type Config struct {
 	JvmMaxMem           string `env:"JVM_MAX_MEM" default:""`
 	JavaProviderImage   string `env:"JAVA_PROVIDER_IMG" default:"quay.io/konveyor/java-external-provider:latest"`
 	GoProviderImage     string `env:"GO_PROVIDER_IMG" default:"quay.io/konveyor/go-external-provider:latest"`
+	JavaNativeProviderImage string `env:"JAVA_NATIVE_PROVIDER_IMG" default:"quay.io/konveyor/java-native-provider:latest"`
 	PythonProviderImage string `env:"PYTHON_PROVIDER_IMG" default:"quay.io/konveyor/python-external-provider:latest"`
 	NodeJSProviderImage string `env:"NODEJS_PROVIDER_IMG" default:"quay.io/konveyor/nodejs-external-provider:latest"`
 	CsharpProviderImage string `env:"CSHARP_PROVIDER_IMG" default:"quay.io/konveyor/c-sharp-provider:latest"`
@@ -166,6 +168,15 @@ func (c *Config) loadProviders() error {
 		}
 	}
 
+
+	if os.Getenv("JAVA_NATIVE_PROVIDER_IMG") == "" {
+		javaNativeImg := strings.TrimSuffix(JavaNativeProviderImage, fmt.Sprintf(":%v", Version))
+		updatedJavaNativeImg := fmt.Sprintf("%v:%v", javaNativeImg, Version)
+		err := os.Setenv("JAVA_NATIVE_PROVIDER_IMG", updatedJavaNativeImg)
+		if err != nil {
+			return err
+		}
+	}
 	if os.Getenv("GO_PROVIDER_IMG") == "" {
 		goImg := strings.TrimSuffix(GoProviderImage, fmt.Sprintf(":%v", Version))
 		updatedGoImg := fmt.Sprintf("%v:%v", goImg, Version)

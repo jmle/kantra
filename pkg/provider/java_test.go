@@ -354,6 +354,39 @@ func TestJavaProvider_GetConfig_ProviderSpecificConfig(t *testing.T) {
 	assert.Equal(t, ContainerJDTLSPath, initConfig.ProviderSpecificConfig[provider.LspServerPathConfigKey])
 }
 
+func TestJavaProvider_GetConfig_NativeMode(t *testing.T) {
+	p := &JavaProvider{}
+
+	// ModeNetwork with native
+	configNet, err := p.GetConfig(ModeNetwork, BaseOptions{
+		Location: "/opt/input/source",
+	}, JavaOptions{JavaProvider: "native", MavenCacheDir: "/cache/m2", MavenSettingsFile: "/settings.xml"})
+	require.NoError(t, err)
+	pscNet := configNet.InitConfig[0].ProviderSpecificConfig
+	assert.NotContains(t, pscNet, "lspServerName")
+	assert.NotContains(t, pscNet, "bundles")
+	assert.NotContains(t, pscNet, provider.LspServerPathConfigKey)
+	assert.Equal(t, ContainerMavenIndexPath, pscNet["mavenIndexPath"])
+	assert.Equal(t, ContainerDepOpenSourceLabels, pscNet["depOpenSourceLabelsFile"])
+	assert.Equal(t, "/cache/m2", pscNet["mavenCacheDir"])
+	assert.Equal(t, "/settings.xml", pscNet["mavenSettingsFile"])
+
+	// ModeLocal with native
+	configLocal, err := p.GetConfig(ModeLocal, BaseOptions{
+		Location:  "/my/source",
+		KantraDir: "/home/user/.kantra",
+	}, JavaOptions{JavaProvider: "native"})
+	require.NoError(t, err)
+	pscLocal := configLocal.InitConfig[0].ProviderSpecificConfig
+	assert.NotContains(t, pscLocal, "lspServerName")
+	assert.NotContains(t, pscLocal, "bundles")
+	assert.NotContains(t, pscLocal, provider.LspServerPathConfigKey)
+	assert.NotContains(t, pscLocal, "fernFlowerPath")
+	assert.NotContains(t, pscLocal, "cleanExplodedBin")
+	assert.Equal(t, "/home/user/.kantra", pscLocal["mavenIndexPath"])
+	assert.Equal(t, "/home/user/.kantra/maven.default.index", pscLocal["depOpenSourceLabelsFile"])
+}
+
 // Helper function to create a temporary maven settings file
 func createTempMavenSettings(t *testing.T, tmpDir string) string {
 	settingsFile := filepath.Join(tmpDir, "settings.xml")
