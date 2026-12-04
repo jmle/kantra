@@ -233,7 +233,7 @@ func (e *localEnvironment) startNativeProvider(ctx context.Context) (int, *exec.
 	}
 
 	jarPath := filepath.Join(e.cfg.KantraDir, "java-native-provider.jar")
-	args := []string{}
+	args := []string{"-XX:+ExitOnOutOfMemoryError"}
 	if e.cfg.JvmMaxMem != "" {
 		args = append(args, "-Xmx"+e.cfg.JvmMaxMem)
 	}
