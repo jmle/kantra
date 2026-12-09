@@ -49,6 +49,7 @@ func (p *JavaProvider) GetConfig(mode ExecutionMode, opts BaseOptions, extra ...
 	case ModeLocal:
 		kantraDir := opts.KantraDir
 		if javaOpts.JavaProvider == "native" {
+			psc["strictAssets"] = true
 			psc["depOpenSourceLabelsFile"] = filepath.Join(kantraDir, "maven.default.index")
 			psc["mavenIndexPath"] = kantraDir
 			psc["disableMavenSearch"] = javaOpts.DisableMavenSearch
@@ -66,6 +67,7 @@ func (p *JavaProvider) GetConfig(mode ExecutionMode, opts BaseOptions, extra ...
 
 	case ModeNetwork:
 		if javaOpts.JavaProvider == "native" {
+			psc["strictAssets"] = true
 			psc["mavenIndexPath"] = ContainerMavenIndexPath
 			psc["depOpenSourceLabelsFile"] = ContainerDepOpenSourceLabels
 			if javaOpts.MavenCacheDir != "" {

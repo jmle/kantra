@@ -383,6 +383,7 @@ func TestJavaProvider_GetConfig_NativeMode(t *testing.T) {
 	assert.NotContains(t, pscLocal, provider.LspServerPathConfigKey)
 	assert.NotContains(t, pscLocal, "fernFlowerPath")
 	assert.NotContains(t, pscLocal, "cleanExplodedBin")
+	assert.Equal(t, true, pscLocal["strictAssets"])
 	assert.Equal(t, "/home/user/.kantra", pscLocal["mavenIndexPath"])
 	assert.Equal(t, "/home/user/.kantra/maven.default.index", pscLocal["depOpenSourceLabelsFile"])
 }
